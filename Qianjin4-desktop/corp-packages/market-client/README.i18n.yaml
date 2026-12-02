@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write corp-packages/market-client/README.md
+/qianjin4-market-client:
+  en: 5dd60e9f88ca1c4b
+  zh: 418e914ee1103ea0
+/qianjin4-market-client/installation:
+  en: ae3b4a1149109a40
+  zh: e73150aba5ec9ad4
+/qianjin4-market-client/employee-submissions:
+  en: a8fea6efbaa2cd3d
+  zh: 905cd900b13f6bb0
+/qianjin4-market-client/reviewer-configuration:
+  en: 84d0a6828e843c3b
+  zh: f1fef95a1526494a
+/qianjin4-market-client/build-and-test:
+  en: 39dd7b640ec5913b
+  zh: 3e6a97f125ce10ea

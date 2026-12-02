@@ -769,3 +769,29 @@ def test_role_dependent_responses_are_private_and_forced_sync_requires_review(cl
     for route in ("/market/public/index.json", "/api/v1/market/public/search"):
         assert client.get(route, params={"refresh": "true"}, headers=SUBMITTER).status_code == 403
         assert client.get(route, params={"refresh": "true"}, headers=REVIEWER).status_code == 200
+
+
+def test_seeded_market_client_rewrites_workspace_protocol_for_standalone_install(tmp_path):
+    from market.scanner import extract_tarball_files
+
+    settings = MarketSettings(
+        data_dir=tmp_path / "seeded-market",
+        seed_builtin_packages=True,
+        public_catalog_enabled=False,
+    )
+    seeded_client = TestClient(create_app(settings))
+    latest_resp = seeded_client.get("/registry/@qianjin4/market-client/latest")
+    assert latest_resp.status_code == 200
+    latest_manifest = latest_resp.json()
+    assert latest_manifest["peerDependencies"]["@deepseek-ai/cordis"] == "*"
+    for section in ("dependencies", "peerDependencies", "optionalDependencies", "devDependencies"):
+        for spec in (latest_manifest.get(section) or {}).values():
+            assert not str(spec).startswith("workspace:")
+
+    tb_resp = seeded_client.get(latest_manifest["dist"]["tarball"])
+    assert tb_resp.status_code == 200
+    extracted = extract_tarball_files(tb_resp.content)
+    packed_pkg = json.loads(extracted["package.json"].decode("utf-8"))
+    assert packed_pkg["peerDependencies"]["@deepseek-ai/cordis"] == "*"
+    assert "README.md" in extracted
+    assert "README.zh.md" in extracted

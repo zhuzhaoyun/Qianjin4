@@ -1,17 +1,19 @@
-# Qianjin4 企业层配置 (`bundles/corp-app`)
+# Qianjin4 Enterprise Overlay (`bundles/corp-app`)
 
-本目录承载叠加在 `dsh-base` 与 `dsh-web-app` 之上的企业补丁层，保持上游 `packages/*` 零修改。
+English | [中文](README.zh.md)
 
-## 启动方式
+This directory holds the enterprise Cordis patch layered over `dsh-base` and `dsh-web-app` while keeping upstream `packages/*` untouched.
 
-先启动相邻的 `Qianjin4-control-plane`（默认 `http://127.0.0.1:4310`），然后在 `Qianjin4-desktop` 根目录执行：
+## Usage
+
+Start the adjacent `Qianjin4-control-plane` service (default `http://127.0.0.1:4310`), then run one of the following commands from the `Qianjin4-desktop` root:
 
 ```powershell
-# 开发热更新模式
+# Development mode with hot reload
 pnpm run dev:web -- --patch ./bundles/corp-app/cordis.patch.yml
 
-# 或使用已构建产物直接启动
+# Or launch directly from built artifacts
 pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
 ```
 
-可通过环境变量 `QIANJIN4_CONTROL_PLANE_URL` 指定自定义企业服务端地址。
+Set `QIANJIN4_CONTROL_PLANE_URL` to point to a custom enterprise control-plane URL.

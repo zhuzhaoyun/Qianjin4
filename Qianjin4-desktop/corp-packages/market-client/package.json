@@ -17,7 +17,7 @@
     "dsh": "*"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "*"
+    "@deepseek-ai/cordis": "workspace:~"
   },
   "scripts": {
     "build": "node build.mjs",
@@ -70,6 +70,7 @@
     "locale",
     "host",
     "client",
-    "README.md"
+    "README.md",
+    "README.zh.md"
   ]
 }

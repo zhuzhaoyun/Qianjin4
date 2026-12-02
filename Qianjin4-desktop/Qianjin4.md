@@ -2,17 +2,14 @@
 
 桌面客户端从 DeepSeek Harness 发布标签 `dsh-v0.2.3-alpha.2` 起步。上游来源为 Git 远端 `upstream`。企业新增代码采用 LICENSE-Qianjin4，继承代码保留原许可证。
 
-使用 Node 24.22.3 和 pnpm 11.28.5。在仓库根目录安装依赖并启动上游 Web 开发环境：
+使用 Node 24.22.3 和 pnpm 11.28.5。在 `Qianjin4-desktop/` 目录安装依赖并启动企业 Web 开发环境。
 
 ```powershell
-# 此 Windows 开发机使用独立工具链，新终端先执行下面两行
-$toolsPath = "$env:LOCALAPPDATA/Qianjin4/toolchain/node_modules"
-$env:Path = "$toolsPath/node/bin;$toolsPath/.bin;$env:Path"
 pnpm install --frozen-lockfile
-pnpm run dev:web
+pnpm run dev:web -- --patch ./bundles/corp-app/cordis.patch.yml
 ```
 
-打开 Qianjin4.code-workspace 可同时编辑客户端与相邻的企业服务端。内部方案见 [v0.6](enterprise/proposal-v0.6.html)，仅供内部开发。
+打开仓库根目录可同时编辑客户端与服务端。首次构建、启动市场及端到端验证的步骤见[项目首页](../README.md)。
 
 ## 技术栈
 

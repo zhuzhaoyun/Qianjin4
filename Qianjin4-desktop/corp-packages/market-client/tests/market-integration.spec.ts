@@ -115,7 +115,6 @@ describe('@qianjin4/market-client unit checks', () => {
       },
     }
     try {
-      // eslint-disable-next-line no-new-func
       new Function(bundleCode)()
       expect(loadedEntry?.id).toBe('@qianjin4/market-client')
       const exportsObj = loadedEntry!.factory((modId: string) => {
@@ -275,10 +274,11 @@ describe('Enterprise review, discovery, installation and session use', () => {
     const index = await readIndex()
     expect(index.format).toBe(1)
     expect(index.plugins.map(plugin => plugin.name)).toEqual(expect.arrayContaining([expertName, connectorName, skillName, '@qianjin4/market-client']))
-    const targets = [connectorName, skillName, expertName].map(name => {
+    const targets = [connectorName, skillName, expertName, '@qianjin4/market-client'].map(name => {
       const entry = index.plugins.find(plugin => plugin.name === name)!
       const target = marketInstallTarget(entry.name, entry.versions[0]!)
-      expect(target).toEqual({ spec: `${name}@1.0.0`, registry: `${baseUrl}/registry/` })
+      expect(target.registry).toBe(`${baseUrl}/registry/`)
+      if (name !== '@qianjin4/market-client') expect(target.spec).toBe(`${name}@1.0.0`)
       return target
     })
 

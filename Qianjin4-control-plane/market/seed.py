@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Auto-seed built-in official enterprise bundles (such as `@qianjin4/market-client`) from adjacent checkout."""
+"""Seed built-in enterprise bundles from the sibling Qianjin4-desktop project."""
 
 from __future__ import annotations
 
@@ -8,8 +8,29 @@ import io
 import json
 import tarfile
 from pathlib import Path
+from typing import Any
 
 from .storage import MarketStore
+
+_DEPENDENCY_SECTIONS = ("dependencies", "peerDependencies", "optionalDependencies", "devDependencies")
+
+
+def _sanitize_published_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Rewrite pnpm `workspace:` protocol specifiers so packed `.tgz` manifests install outside the monorepo."""
+    cleaned = dict(manifest)
+    for section in _DEPENDENCY_SECTIONS:
+        raw_deps = cleaned.get(section)
+        if not isinstance(raw_deps, dict):
+            continue
+        rewritten: dict[str, Any] = {}
+        for dep_name, spec in raw_deps.items():
+            if isinstance(spec, str) and spec.strip().startswith("workspace:"):
+                rest = spec.strip()[len("workspace:") :].strip()
+                rewritten[dep_name] = "*" if rest in {"", "*", "~", "^"} else rest
+            else:
+                rewritten[dep_name] = spec
+        cleaned[section] = rewritten
+    return cleaned
 
 
 def pack_directory_to_tgz(pkg_dir: Path) -> bytes | None:
@@ -24,9 +45,13 @@ def pack_directory_to_tgz(pkg_dir: Path) -> bytes | None:
     if not isinstance(manifest, dict):
         return None
 
+    packed_manifest_bytes = (
+        json.dumps(_sanitize_published_manifest(manifest), ensure_ascii=False, indent=2) + "\n"
+    ).encode("utf-8")
+
     declared_files = manifest.get("files")
     candidates: set[Path] = {manifest_file}
-    for extra_root in ("LICENSE", "README.md"):
+    for extra_root in ("LICENSE", "README.md", "README.zh.md"):
         p = pkg_dir / extra_root
         if p.is_file():
             candidates.add(p)
@@ -51,11 +76,15 @@ def pack_directory_to_tgz(pkg_dir: Path) -> bytes | None:
     with tarfile.open(fileobj=tar_buf, mode="w") as tf:
         for file_path in sorted(candidates, key=lambda p: p.relative_to(pkg_dir).as_posix()):
             rel_posix = file_path.relative_to(pkg_dir).as_posix()
-            payload = file_path.read_bytes()
+            payload = packed_manifest_bytes if rel_posix == "package.json" else file_path.read_bytes()
             info = tarfile.TarInfo(name=f"package/{rel_posix}")
             info.size = len(payload)
             info.mtime = 1767225600
             info.mode = 0o644
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
             tf.addfile(info, io.BytesIO(payload))
 
     gz_buf = io.BytesIO()

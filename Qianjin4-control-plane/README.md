@@ -51,7 +51,7 @@ pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
 
 私库保存在 `data/market`，可通过 `QIANJIN4_MARKET_DATA_DIR` 更改。文件存储支持单个 Uvicorn 工作进程。私有 DSH 索引位于 `/market/private/index.json`，合并索引位于 `/market/index.json`，npm 端点位于 `/registry/`。
 
-旧数据第一次读取时各版本沿用原来的包级审核状态。已分发的包由版本号和完整性摘要标识。之前生成的助手如果在新会话中不可选，作者应使用修正后的生成器提交更高版本，审核通过后由员工更新。两个仓库并排部署时，启动会把桌面仓库中已构建的企业市场客户端新版本加入私库；已有的固定版本继续生效。
+旧数据第一次读取时各版本沿用原来的包级审核状态。已分发的包由版本号和完整性摘要标识。之前生成的助手如果在新会话中不可选，作者应使用修正后的生成器提交更高版本，审核通过后由员工更新。按仓库中的目录结构部署时，启动会把桌面子项目中已构建的企业市场客户端新版本加入私库。已有的固定版本继续生效。
 
 ## 测试
 
@@ -59,6 +59,6 @@ pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
 uv run --locked pytest -q
 ```
 
-服务端测试使用临时市场目录，公共目录测试使用模拟上游。相邻桌面仓库中的 `pnpm run test:market-client` 验证客户端与本服务的互操作。
+服务端测试使用临时市场目录，公共目录测试使用模拟上游。在同一仓库的 `Qianjin4-desktop/` 目录执行 `pnpm run test:market-client`，可验证客户端与本服务的互操作。首次克隆可直接使用[根目录验收命令](../README.md#从源码运行)。
 
 新增代码采用 Apache-2.0。

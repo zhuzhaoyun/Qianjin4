@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.node.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "node_modules/.cache/types/host",
+    "emitDeclarationOnly": true
+  },
+  "include": ["src/index.ts"]
+}

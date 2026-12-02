@@ -1,0 +1,75 @@
+{
+  "name": "@qianjin4/market-client",
+  "version": "0.1.1",
+  "description": "在 Qianjin4 企业能力市场安装已审核的能力包，提交专家助手、技能或连接器供团队复用，按版本审核投稿并镜像公共包。",
+  "license": "Apache-2.0",
+  "author": "Qianjin4 Enterprise",
+  "type": "module",
+  "main": "./host/index.js",
+  "icon": "./icon.svg",
+  "keywords": [
+    "qianjin4",
+    "dsh-plugin",
+    "market",
+    "enterprise"
+  ],
+  "engines": {
+    "dsh": "*"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -b",
+    "test": "pnpm run build && pnpm run typecheck && vitest run"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-llm": "workspace:*",
+    "@deepseek-ai/dsh-plugin-market": "workspace:*",
+    "@deepseek-ai/dsh-plugin-market-index": "workspace:*",
+    "@modelcontextprotocol/node": "2.0.0",
+    "@modelcontextprotocol/server": "2.2.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.1",
+    "@types/react": "~18.3.1",
+    "@types/react-dom": "~18.3.0",
+    "execa": "^10.0.1",
+    "jsdom": "29.1.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "tsdown": "^0.22.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.11",
+    "zod": "4.6.6"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ],
+      "platform": "web"
+    }
+  },
+  "exports": {
+    ".": "./host/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "icon.svg",
+    "cordis.patch.yml",
+    "locale",
+    "host",
+    "client",
+    "README.md"
+  ]
+}

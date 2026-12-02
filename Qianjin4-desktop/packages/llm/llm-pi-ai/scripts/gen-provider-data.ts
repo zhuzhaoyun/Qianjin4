@@ -141,7 +141,7 @@ export async function syncProviderData(check: boolean, cached = false): Promise<
   const path = new URL('../src/provider-data.generated.ts', import.meta.url)
   let current: string | undefined
   try {
-    current = cached ? execFileSync('git', ['show', ':packages/llm/llm-pi-ai/src/provider-data.generated.ts'], {
+    current = cached ? execFileSync('git', ['show', ':./packages/llm/llm-pi-ai/src/provider-data.generated.ts'], {
       cwd: fileURLToPath(new URL('../../../../', import.meta.url)), encoding: 'utf8', stdio: 'pipe',
     }) : readFileSync(path, 'utf8')
   }

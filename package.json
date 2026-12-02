@@ -10,6 +10,7 @@
   },
   "workspaces": [
     "vendor/*",
+    "corp-packages/*",
     "packages/*/*",
     "native/system",
     "native/system/packages/*",
@@ -19,6 +20,8 @@
   "scripts": {
     "prepare:primary-runtime": "tsx scripts/primary-runtime/prepare.ts",
     "build": "tsx scripts/build.ts",
+    "build:market-client": "pnpm --filter @qianjin4/market-client run build",
+    "test:market-client": "pnpm --filter @qianjin4/market-client run test",
     "build:artifacts": "tsx scripts/build.ts --scope artifacts",
     "build:check": "tsx scripts/build.ts --scope check",
     "build:bench": "npm run build:native-system && npm run build:lib && tsdown --config-loader native --config benchmarks/tsdown.config.ts",

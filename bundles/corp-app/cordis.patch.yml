@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+# Qianjin4 Enterprise Overlay (`bundles/corp-app/cordis.patch.yml`).
+# Layered over `dsh-base` + `dsh-web-app` via `--patch ./bundles/corp-app/cordis.patch.yml`:
+#   1. Disables upstream DeepSeek session-log upload by default;
+#   2. Adds the Qianjin4 private npm registry to `plugin-manager.fallbackRegistries`;
+#   3. Mounts `plugin-market` + `ui-plugin-market` (`Plugins -> Discover`) pre-configured
+#      with enterprise merged/private/public indexes, HTTP detail hosts, and CDN fallback.
+
+- id: session-log-deepseek
+  disabled: true
+
+- id: plugin-manager
+  config:
+    fallbackRegistries: !!js |
+      (() => {
+        const base = (process.env.QIANJIN4_CONTROL_PLANE_URL || 'http://127.0.0.1:4310').replace(/\/+$/, '')
+        return [
+          'https://registry.npmmirror.com/',
+          new URL('/registry/', `${base}/`).href,
+        ]
+      })()
+
+- insert:
+    - id: plugin-market
+      name: '@deepseek-ai/dsh-plugin-market'
+      disabled: !!js "!ctx.get('profileContext')"
+      config:
+        indexes: !!js |
+          (() => {
+            const base = (process.env.QIANJIN4_CONTROL_PLANE_URL || 'http://127.0.0.1:4310').replace(/\/+$/, '')
+            return [
+              new URL('/market/index.json', `${base}/`).href,
+              new URL('/market/private/index.json', `${base}/`).href,
+              new URL('/market/public/index.json', `${base}/`).href,
+              'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json',
+            ]
+          })()
+        detailGitlabHosts: !!js |
+          (() => {
+            const base = (process.env.QIANJIN4_CONTROL_PLANE_URL || 'http://127.0.0.1:4310').replace(/\/+$/, '')
+            const host = new URL(base).hostname.toLowerCase()
+            return [...new Set(['gitlab.com', '127.0.0.1', 'localhost', host])]
+          })()
+
+    - id: ui-plugin-market
+      name: '@deepseek-ai/dsh-client-ui-plugin-market'

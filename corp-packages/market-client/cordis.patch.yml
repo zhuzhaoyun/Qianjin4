@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+- insert:
+    - id: qianjin4-market-client
+      name: '@qianjin4/market-client'
+      config:
+        controlPlaneUrl: !!js "process.env.QIANJIN4_CONTROL_PLANE_URL || 'http://127.0.0.1:4310'"
+        submitToken: !!js "process.env.QIANJIN4_MARKET_SUBMIT_TOKEN || ''"

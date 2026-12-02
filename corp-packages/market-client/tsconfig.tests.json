@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.client.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "rewriteRelativeImportExtensions": false,
+    "tsBuildInfoFile": "node_modules/.cache/market-tests.tsbuildinfo"
+  },
+  "include": ["tests"],
+  "references": [
+    { "path": "./tsconfig.host.json" },
+    { "path": "./tsconfig.client.json" },
+    { "path": "../../vendor/cordis" },
+    { "path": "../../packages/boot/plugin-market" },
+    { "path": "../../packages/util/plugin-market-index" }
+  ]
+}

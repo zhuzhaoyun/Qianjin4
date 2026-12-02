@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.client.json",
+  "compilerOptions": {
+    "rootDir": "src/client",
+    "outDir": "node_modules/.cache/types/client",
+    "emitDeclarationOnly": true
+  },
+  "include": ["src/client"]
+}

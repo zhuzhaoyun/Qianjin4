@@ -1,13 +1,19 @@
 # Qianjin4
 
-Qianjin4 是一个开源的企业 AI 能力市场。员工可以提交插件包，也可以通过表单制作专家助手、技能和 MCP 连接器。审核人按版本上架，同事在 DeepSeek Harness 的「插件 → 发现」中安装、启用，再在新会话中选择助手。
+Qianjin4 是一个开源的企业级 Agent 平台。员工在工作台中与 Agent 协作处理业务任务。团队可以把业务指令、技能和 MCP 连接器组合成专家助手，供同事在会话中使用。
 
-两个项目在同一仓库开发，通过 HTTP 通信，可分别构建和部署。
+例如，在仓库的差旅报销用例中，员工请助手核对一笔酒店费用。助手通过只读连接器查询出差城市的住宿标准，与实付金额比对，生成列明超标金额和制度依据的核验清单。[查看端到端用例](Qianjin4-desktop/corp-packages/market-client/tests/market-integration.spec.ts)
 
-| 目录 | 开发内容 |
+## 平台组成
+
+Agent 工作台与企业控制面通过 HTTP 通信，可分别构建和部署。
+
+| 目录 | 职责 |
 | --- | --- |
-| [Qianjin4-desktop](Qianjin4-desktop/Qianjin4.md) | 基于 DeepSeek Harness 的客户端。企业配置在 `bundles/corp-app/`，市场插件在 `corp-packages/market-client/` |
-| [Qianjin4-control-plane](Qianjin4-control-plane/README.md) | Python / FastAPI 服务端。提供投稿、版本审核、DSH 市场索引和 npm 兼容的包下载接口 |
+| [Qianjin4-desktop](Qianjin4-desktop/Qianjin4.md) | 基于 DeepSeek Harness 的工作台，运行 Agent 会话，加载助手、技能和工具。企业配置在 `bundles/corp-app/` |
+| [Qianjin4-control-plane](Qianjin4-control-plane/README.md) | 使用 Python 和 FastAPI 构建的企业控制面，当前提供插件投稿、版本审核、市场索引和包下载接口 |
+
+**企业能力市场**是平台中用于共享和分发扩展的模块。员工可以上传插件包，也可以通过表单制作专家助手、技能和 MCP 连接器。审核人按版本上架后，同事就能在工作台的「插件 → 发现」中安装并启用。
 
 ## 从源码运行
 
@@ -32,6 +38,10 @@ uv run --locked python server.py
 cd Qianjin4-desktop
 pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
 ```
+
+工作台默认在本机的 3080 端口启动。配置好模型后，创建会话即可向 Agent 交办任务。[打开本地工作台](http://127.0.0.1:3080)
+
+### 体验企业能力市场
 
 打开[本地市场控制台](http://127.0.0.1:4310/market/console)，提交一个技能包，使用审核令牌将该版本上架，然后在工作台的「插件 → 发现」中安装。企业内部插件、审核数据和运行凭据存放在各自部署环境。投稿角色、固定版本和连接器授权的配置见[服务端说明](Qianjin4-control-plane/README.md)和[客户端说明](Qianjin4-desktop/corp-packages/market-client/README.zh.md)。
 

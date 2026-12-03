@@ -4,6 +4,20 @@ Qianjin4 是一个开源的企业级 Agent 平台。员工在工作台中向 Age
 
 例如，在仓库的差旅报销用例中，员工请助手核对一笔酒店费用。助手通过只读连接器查询出差城市的住宿标准，与实付金额比对，生成列明超标金额和制度依据的核验清单。[查看端到端用例](Qianjin4-desktop/corp-packages/market-client/tests/market-integration.spec.ts)
 
+## 从源码运行
+
+开发机需要 Node.js（含 npm）和 uv。克隆仓库或解压 GitHub 源码 ZIP 后，在此 README 所在的根目录运行以下命令。
+
+```sh
+npm run dev
+```
+
+该命令准备项目指定的 Node.js 和 pnpm，按锁文件安装前后端依赖，构建后启动企业控制面和 Web 工作台。本机浏览器会打开工作台，终端也会打印 `dsh web:` 完整登录链接。首次对话时，在工作台配置模型并选择工作区。[工作台使用指南](Qianjin4-desktop/docs/user/guide/index.zh.md)
+
+保持终端打开即可查看前后端日志。修改控制面 Python 代码会触发重载，修改工作台或企业市场的前端源码会触发重新构建。按 `Ctrl+C` 结束本次开发会话。
+
+工作台默认在 `3080` 端口，市场控制台在 `4310` 端口。要体验投稿和审核，在工作台打开「插件 → 企业能力市场」提交，再将终端显示的本次审核令牌填入市场控制台。[打开本地市场控制台](http://127.0.0.1:4310/market/console)
+
 ## 平台组成
 
 Agent 工作台与企业控制面通过 HTTP 通信，可分别构建和部署。
@@ -15,35 +29,9 @@ Agent 工作台与企业控制面通过 HTTP 通信，可分别构建和部署�
 
 **企业能力市场**是平台中用于共享和分发扩展的模块。员工可以上传插件包，也可以通过表单制作专家助手、技能和 MCP 连接器。审核人按版本上架后，同事就能在工作台的「插件 → 发现」中安装并启用。
 
-## 从源码运行
+## 自动化测试
 
-准备 Git、Python 3.12 或更高版本、uv、Node.js 24.22.3 和 pnpm 11.28.5。克隆后在根目录运行验收脚本，它会安装锁定依赖、构建客户端，并运行服务端和端到端市场测试。测试使用临时目录、本地模型和 MCP 服务，无需生产密钥。
-
-```sh
-git clone https://github.com/zhuzhaoyun/Qianjin4.git
-cd Qianjin4
-python scripts/check-market.py
-```
-
-在第一个终端启动控制面。体验完整审核流程时，先为该进程设置环境变量 `QIANJIN4_MARKET_ADMIN_TOKEN`，其值由你自己生成。
-
-```sh
-cd Qianjin4-control-plane
-uv run --locked python server.py
-```
-
-在第二个终端从仓库根目录进入客户端，启动 Web 工作台。
-
-```sh
-cd Qianjin4-desktop
-pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
-```
-
-工作台默认在本机的 3080 端口启动。首次使用时，在「设置 → 模型」中配置模型，再通过「选择工作区」添加并选中项目目录。随后创建会话，向 Agent 交办任务。[打开本地工作台](http://127.0.0.1:3080) · [工作台使用指南](Qianjin4-desktop/docs/user/guide/index.zh.md)
-
-### 体验企业能力市场
-
-打开[本地市场控制台](http://127.0.0.1:4310/market/console)，提交一个技能包，使用审核令牌将该版本上架，然后在工作台的「插件 → 发现」中安装。企业内部插件、审核数据和运行凭据存放在各自部署环境。投稿角色、固定版本和连接器授权的配置见[服务端说明](Qianjin4-control-plane/README.md)和[客户端说明](Qianjin4-desktop/corp-packages/market-client/README.zh.md)。
+CI 在 Git 工作区使用 Python 3.12、uv、Node.js 24.22.3 和 pnpm 11.28.5，执行 `python scripts/check-market.py` 验证构建、服务端和跨端市场流程。测试使用临时目录、本地模型和 MCP 服务。[服务端测试说明](Qianjin4-control-plane/README.md#测试)
 
 ## 参与开发
 

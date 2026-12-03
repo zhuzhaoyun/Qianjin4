@@ -12,6 +12,7 @@ import { build } from 'tsdown'
 const pkgDir = dirname(fileURLToPath(import.meta.url))
 const pkgId = '@qianjin4/market-client'
 const clientExternals = ['react', 'react/jsx-runtime', 'react-dom']
+const watch = process.argv.includes('--watch')
 
 mkdirSync(resolve(pkgDir, 'host'), { recursive: true })
 mkdirSync(resolve(pkgDir, 'client'), { recursive: true })
@@ -28,7 +29,8 @@ await build({
   fixedExtension: false,
   dts: false,
   sourcemap: false,
-  clean: true,
+  clean: !watch,
+  watch,
 })
 
 await build({
@@ -43,7 +45,8 @@ await build({
   fixedExtension: false,
   dts: false,
   sourcemap: false,
-  clean: true,
+  clean: !watch,
+  watch,
   deps: {
     neverBundle: [...clientExternals],
     alwaysBundle: source => !clientExternals.includes(source),
@@ -59,4 +62,4 @@ await build({
   },
 })
 
-console.log('Built @qianjin4/market-client -> host/index.js & client/client.js')
+console.log(watch ? 'Watching @qianjin4/market-client' : 'Built @qianjin4/market-client -> host/index.js & client/client.js')

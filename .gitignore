@@ -1,5 +1,6 @@
 # Local development and unpublished media.
 /videos/
+/.qianjin4-dev/
 .env
 .env.*
 !.env.example

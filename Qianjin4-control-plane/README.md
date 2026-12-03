@@ -59,6 +59,6 @@ pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
 uv run --locked pytest -q
 ```
 
-服务端测试使用临时市场目录，公共目录测试使用模拟上游。在同一仓库的 `Qianjin4-desktop/` 目录执行 `pnpm run test:market-client`，可验证客户端与本服务的互操作。首次克隆可直接使用[根目录验收命令](../README.md#从源码运行)。
+服务端测试使用临时市场目录，公共目录测试使用模拟上游。在同一仓库的 `Qianjin4-desktop/` 目录执行 `pnpm run test:market-client`，可验证客户端与本服务的互操作。完整验收见[根目录测试说明](../README.md#自动化测试)。
 
 新增代码采用 Apache-2.0。

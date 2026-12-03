@@ -49,6 +49,37 @@ class DeveloperStartupTests(unittest.TestCase):
         self.assertIn("apps/desktop/scripts/dev.ts", desktop)
         self.assertIn("--skip-build", desktop)
 
+    def test_electron_prefers_domestic_mirror_then_retries_official_layout(self):
+        network_error = subprocess.CalledProcessError(1, ["pnpm", "exec", "install-electron"])
+        with patch.object(self.dev, "getproxies", return_value={"https": "http://proxy.test:8080"}), \
+             patch.object(self.dev, "proxy_bypass", return_value=False), patch("builtins.print"), \
+             patch.object(subprocess, "run", side_effect=[network_error, None]) as install:
+            self.dev.install_electron("pnpm", {})
+        first, retry = [call.kwargs["env"] for call in install.call_args_list]
+        self.assertEqual(first["ELECTRON_MIRROR"], "https://cdn.npmmirror.com/binaries/electron/")
+        self.assertEqual(first["ELECTRON_CUSTOM_DIR"], "{{ version }}")
+        self.assertEqual(first["HTTPS_PROXY"], "http://proxy.test:8080")
+        self.assertEqual(first["NODE_USE_ENV_PROXY"], "1")
+        self.assertNotIn("ELECTRON_MIRROR", retry)
+        self.assertNotIn("ELECTRON_CUSTOM_DIR", retry)
+
+    def test_reachable_domestic_mirror_needs_only_one_download_attempt(self):
+        with patch.object(self.dev, "proxy_bypass", return_value=True), patch.object(subprocess, "run") as install:
+            self.dev.install_electron("pnpm", {})
+        install.assert_called_once()
+        env = install.call_args.kwargs["env"]
+        self.assertIn("ELECTRON_MIRROR", env)
+        self.assertNotIn("HTTPS_PROXY", env)
+        self.assertNotIn("electron_use_remote_checksums", env)
+
+    def test_explicit_electron_mirror_is_used_without_public_fallback(self):
+        env = {"ELECTRON_MIRROR": "https://private.test/electron/"}
+        with patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(1, "pnpm")) as install:
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.dev.install_electron("pnpm", env)
+        install.assert_called_once()
+        self.assertEqual(install.call_args.kwargs["env"], env)
+
     def test_default_run_needs_no_preexisting_configuration_or_token_file(self):
         with patch.dict(os.environ, {}, clear=True):
             control, desktop, token = self.dev.environments()

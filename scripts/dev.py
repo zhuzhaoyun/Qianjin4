@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import time
+from urllib.request import getproxies, proxy_bypass
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +58,36 @@ def check_port(port: int) -> None:
             raise RuntimeError(f"Port {port} is unavailable. Free it and run npm run dev again.") from error
 
 
+def install_electron(pnpm: str, desktop: dict[str, str]) -> None:
+    command = [pnpm, "--filter", "@deepseek-ai/dsh-desktop", "exec", "install-electron"]
+    configured = {key.lower() for key, value in desktop.items() if value}
+    custom = any(prefix + setting in configured
+                 for prefix in ("electron_", "npm_config_electron_", "npm_package_config_electron_")
+                 for setting in ("mirror", "custom_dir", "customdir"))
+    # Explicit mirror settings control the entire download, including the directory layout.
+    sources = [(None, {})] if custom else [
+        ("cdn.npmmirror.com", {"ELECTRON_MIRROR": "https://cdn.npmmirror.com/binaries/electron/",
+                              "ELECTRON_CUSTOM_DIR": "{{ version }}"}),
+        ("github.com", {}),
+    ]
+    for host, overrides in sources:
+        env = {**desktop, **overrides}
+        if configured.intersection({"http_proxy", "https_proxy"}):
+            env.setdefault("NODE_USE_ENV_PROXY", "1")
+        elif host and not proxy_bypass(host):
+            for scheme, proxy in getproxies().items():
+                if scheme in ("http", "https") and proxy.startswith(("http://", "https://")):
+                    env[scheme.upper() + "_PROXY"] = proxy
+                    env.setdefault("NODE_USE_ENV_PROXY", "1")
+        try:
+            subprocess.run(command, cwd=DESKTOP, env=env, check=True)
+            return
+        except subprocess.CalledProcessError:
+            if not overrides:
+                raise
+            print("Electron installation from npmmirror failed. Retrying the official release.", flush=True)
+
+
 def prepare(desktop: dict[str, str]) -> str:
     pnpm = shutil.which("pnpm")
     node = shutil.which("node")
@@ -64,9 +95,9 @@ def prepare(desktop: dict[str, str]) -> str:
         raise RuntimeError("Run npm run dev from the repository root to load Node.js and pnpm.")
     # npm exec may put a .cmd shim on PATH. Supervise the native node process.
     node = subprocess.check_output([node, "-p", "process.execPath"], text=True, env=desktop).strip()
-    for args in (["install", "--frozen-lockfile"],
-                 ["--filter", "@deepseek-ai/dsh-desktop", "exec", "install-electron"],
-                 ["run", "build:artifacts"], ["run", "build:market-client"]):
+    subprocess.run([pnpm, "install", "--frozen-lockfile"], cwd=DESKTOP, env=desktop, check=True)
+    install_electron(pnpm, desktop)
+    for args in (["run", "build:artifacts"], ["run", "build:market-client"]):
         subprocess.run([pnpm, *args], cwd=DESKTOP, env=desktop, check=True)
     subprocess.run([node, "--import", "tsx/esm", "bundles/corp-app/prepare-desktop.ts"],
                    cwd=DESKTOP, env=desktop, check=True)

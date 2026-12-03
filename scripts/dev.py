@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Build and run the Qianjin4 developer workbench and its local control plane."""
+"""Run the Qianjin4 employee desktop and enterprise server in development mode."""
 
 import argparse
 from contextlib import closing, contextmanager
@@ -22,29 +22,31 @@ DESKTOP = ROOT / "Qianjin4-desktop"
 CONTROL = ROOT / "Qianjin4-control-plane"
 HOST = "127.0.0.1"
 CONTROL_PORT = 4310
-WEB_PORT = 3080
 CONTROL_URL = f"http://{HOST}:{CONTROL_PORT}"
-CLI = "apps/cli/lib/bin.js"
 # git archive (including GitHub's source ZIP) expands this via .gitattributes.
 ARCHIVE_REVISION = "$Format:%H$"
 
 
-def environments() -> tuple[dict[str, str], dict[str, str], str | None]:
+def environments(*, local_server: bool = True) -> tuple[dict[str, str], dict[str, str], str | None]:
     control = os.environ.copy()
     control["PORT"] = str(CONTROL_PORT)
     generated = None
-    if not control.get("QIANJIN4_MARKET_ADMIN_TOKEN", "").strip():
+    if local_server and not control.get("QIANJIN4_MARKET_ADMIN_TOKEN", "").strip():
         generated = secrets.token_urlsafe(24)
         control["QIANJIN4_MARKET_ADMIN_TOKEN"] = generated
 
-    web = os.environ.copy()
-    web.pop("QIANJIN4_MARKET_ADMIN_TOKEN", None)
-    web["QIANJIN4_CONTROL_PLANE_URL"] = CONTROL_URL
-    web.setdefault("DSH_HOME", str(ROOT / ".qianjin4-dev" / "dsh"))
-    web.setdefault("DSH_AGENTS_HOME", str(ROOT / ".qianjin4-dev" / "agents"))
+    desktop = os.environ.copy()
+    desktop.pop("QIANJIN4_MARKET_ADMIN_TOKEN", None)
+    desktop.pop("ELECTRON_RUN_AS_NODE", None)
+    desktop["QIANJIN4_CONTROL_PLANE_URL"] = CONTROL_URL if local_server else (
+        desktop.get("QIANJIN4_CONTROL_PLANE_URL") or CONTROL_URL)
+    state = ROOT / ".qianjin4-dev"
+    desktop["DSH_HOME"] = str(state / "dsh")
+    desktop["DSH_AGENTS_HOME"] = str(state / "agents")
+    desktop["DSH_DESKTOP_USER_DATA_DIR"] = str(state / "electron")
     if re.fullmatch(r"[0-9a-f]{40}", ARCHIVE_REVISION):
-        web.setdefault("DSH_CLIENT_COMMIT_HASH", ARCHIVE_REVISION)
-    return control, web, generated
+        desktop.setdefault("DSH_CLIENT_COMMIT_HASH", ARCHIVE_REVISION)
+    return control, desktop, generated
 
 
 def check_port(port: int) -> None:
@@ -55,17 +57,19 @@ def check_port(port: int) -> None:
             raise RuntimeError(f"Port {port} is unavailable. Free it and run npm run dev again.") from error
 
 
-def prepare(web: dict[str, str]) -> str:
+def prepare(desktop: dict[str, str]) -> str:
     pnpm = shutil.which("pnpm")
     node = shutil.which("node")
     if not pnpm or not node:
         raise RuntimeError("Run npm run dev from the repository root to load Node.js and pnpm.")
     # npm exec may put a .cmd shim on PATH. Supervise the native node process.
-    node = subprocess.check_output([node, "-p", "process.execPath"], text=True, env=web).strip()
-    for args in (["install", "--frozen-lockfile"], ["run", "build:artifacts"], ["run", "build:market-client"]):
-        subprocess.run([pnpm, *args], cwd=DESKTOP, env=web, check=True)
-    subprocess.run([node, CLI, "plugin", "--profile", "web", "add", "link:./corp-packages/market-client"],
-                   cwd=DESKTOP, env=web, check=True)
+    node = subprocess.check_output([node, "-p", "process.execPath"], text=True, env=desktop).strip()
+    for args in (["install", "--frozen-lockfile"],
+                 ["--filter", "@deepseek-ai/dsh-desktop", "exec", "install-electron"],
+                 ["run", "build:artifacts"], ["run", "build:market-client"]):
+        subprocess.run([pnpm, *args], cwd=DESKTOP, env=desktop, check=True)
+    subprocess.run([node, "--import", "tsx/esm", "bundles/corp-app/prepare-desktop.ts"],
+                   cwd=DESKTOP, env=desktop, check=True)
     return node
 
 
@@ -116,42 +120,54 @@ def wait_for_control(process: subprocess.Popen) -> None:
     raise RuntimeError(f"Control plane did not become ready at {CONTROL_URL}/healthz.")
 
 
-def development_commands(node: str, *, no_open: bool) -> tuple[list[str], list[str], list[str]]:
+def control_command() -> list[str]:
     # Restart only the API worker. Uvicorn's native Windows reloader signals its console.
-    control = [sys.executable, "-m", "watchfiles", "--filter", "python", "--ignore-paths", "data", "server.serve"]
+    return [sys.executable, "-m", "watchfiles", "--filter", "python", "--ignore-paths", "data", "server.serve"]
+
+
+def desktop_commands(node: str) -> tuple[list[str], list[str], list[str]]:
     market = [node, "corp-packages/market-client/build.mjs", "--watch"]
-    web = [node, "--import", "tsx/esm", "scripts/dev-web.ts", "--skip-build",
-           "--patch", "./bundles/corp-app/cordis.patch.yml", "--host", HOST, "--port", str(WEB_PORT)]
-    if no_open:
-        web.append("--no-open")
-    return control, market, web
+    renderer = [node, "--import", "tsx/esm", "scripts/dev-web.ts", "--skip-build", "--no-serve"]
+    desktop = [node, "--import", "tsx/esm", "apps/desktop/scripts/dev.ts", "--skip-build"]
+    return market, renderer, desktop
+
+
+def run_desktop(node: str, env: dict[str, str], backend: subprocess.Popen | None) -> int:
+    market_cmd, renderer_cmd, desktop_cmd = desktop_commands(node)
+    print("Opening the employee desktop. Press Ctrl+C to end this development session.", flush=True)
+    with (child(market_cmd, cwd=DESKTOP, env=env) as market,
+          child(renderer_cmd, cwd=DESKTOP, env=env) as renderer,
+          child(desktop_cmd, cwd=DESKTOP, env=env) as desktop):
+        while True:
+            for name, process in (("Enterprise server", backend), ("Market plugin watcher", market),
+                                  ("Renderer watcher", renderer)):
+                if process is not None and process.poll() is not None:
+                    raise RuntimeError(f"{name} stopped (code {process.returncode}).")
+            try:
+                return desktop.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                continue
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--no-open", action="store_true", help="print the workbench URL without opening a browser")
+    parser.add_argument("--only", choices=["server", "desktop"], help="start one component independently")
     args = parser.parse_args()
-    for port in (CONTROL_PORT, WEB_PORT):
-        check_port(port)
-    control, web, token = environments()
-    node = prepare(web)
-    backend_cmd, market_cmd, web_cmd = development_commands(node, no_open=args.no_open)
-    with child(backend_cmd, cwd=CONTROL, env=control) as backend:
+    if args.only != "server" and sys.platform not in {"darwin", "win32"}:
+        raise RuntimeError("The employee desktop supports Windows and macOS. Use npm run dev:server for the server.")
+    control, desktop, token = environments(local_server=args.only != "desktop")
+    if args.only == "desktop":
+        return run_desktop(prepare(desktop), desktop, None)
+    check_port(CONTROL_PORT)
+    node = None if args.only == "server" else prepare(desktop)
+    with child(control_command(), cwd=CONTROL, env=control) as backend:
         wait_for_control(backend)
-        print(f"Market console: {CONTROL_URL}/market/console", flush=True)
+        print(f"Administrator console: {CONTROL_URL}/market/console", flush=True)
         if token:
             print(f"Local review token (this run): {token}", flush=True)
-        print("Starting the workbench. Press Ctrl+C to stop both services.", flush=True)
-        with (child(market_cmd, cwd=DESKTOP, env=web) as market,
-              child(web_cmd, cwd=DESKTOP, env=web) as workbench):
-            while backend.poll() is None and market.poll() is None:
-                try:
-                    return workbench.wait(timeout=0.5)
-                except subprocess.TimeoutExpired:
-                    continue
-            if backend.returncode is not None:
-                raise RuntimeError(f"Control plane stopped (code {backend.returncode}).")
-            raise RuntimeError(f"Market plugin watcher stopped (code {market.returncode}).")
+        if node is None:
+            return backend.wait()
+        return run_desktop(node, desktop, backend)
 
 
 if __name__ == "__main__":

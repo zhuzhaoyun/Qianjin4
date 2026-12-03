@@ -1,23 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 """CI smoke test of the documented developer command in an extracted source ZIP."""
 
-from http.cookiejar import CookieJar
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import tempfile
 import time
 from urllib.error import URLError
-from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler
+from urllib.request import build_opener, ProxyHandler
 import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-HTTP = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+HTTP = build_opener(ProxyHandler({}))
 
 
 def wait_for(process, probe, label, timeout):
@@ -35,17 +36,17 @@ def wait_for(process, probe, label, timeout):
     raise TimeoutError(f"Timed out waiting for {label}")
 
 
-def exercise(process, source, log):
-    def workbench_ready():
-        output = log.read_text(encoding="utf-8", errors="replace")
-        match = re.search(r"http://127\.0\.0\.1:3080/\?token=[\w.~-]+", output)
-        if not match:
-            return False
-        with HTTP.open(match.group(), timeout=10) as response:
-            return response.status == 200 and b"<html" in response.read().lower()
+def exercise(process, source, inspector):
+    def desktop_ready():
+        with HTTP.open(f"{inspector}/json/list", timeout=3) as response:
+            return any(target.get("type") == "page" and target.get("url", "").endswith("/renderer/welcome.html")
+                       for target in json.load(response))
 
-    wait_for(process, workbench_ready, "the authenticated workbench", 1200)
-    print("Signed in to the workbench from the extracted source ZIP.", flush=True)
+    wait_for(process, desktop_ready, "the native Electron welcome window", 1800)
+    print("Opened the employee desktop from the extracted source ZIP.", flush=True)
+    with HTTP.open("http://127.0.0.1:4310/market/console", timeout=5) as response:
+        if response.status != 200 or b"<html" not in response.read().lower():
+            raise RuntimeError("The enterprise management console did not return its page")
 
     plugin = source / "Qianjin4-desktop/corp-packages/market-client"
     client = plugin / "src/client/index.tsx"
@@ -64,8 +65,8 @@ def exercise(process, source, log):
     api.write_text(api.read_text(encoding="utf-8").replace('{"status": "ok"}', '{"status": "reloaded"}', 1),
                    encoding="utf-8")
     wait_for(process, lambda: health().get("status") == "reloaded", "the reloaded control plane", 90)
-    wait_for(process, workbench_ready, "the workbench after a backend reload", 30)
-    print("Source ZIP, authenticated workbench, plugin rebuild and FastAPI reload passed.", flush=True)
+    subprocess.run(["node", "scripts/smoke-desktop.mjs", inspector], cwd=source, check=True, timeout=180)
+    print("Source ZIP, native desktop, employee permissions, plugin rebuild and FastAPI reload passed.", flush=True)
 
 
 def main():
@@ -82,13 +83,21 @@ def main():
             raise RuntimeError("npm is required")
         options = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
                    else {"start_new_session": True})
+        env = {**os.environ, "DSH_DESKTOP_OPEN_DEVTOOLS": "0"}
+        # Each inspector needs a distinct loopback port on this runner.
+        with ExitStack() as ports:
+            for name in ("MAIN_INSPECT", "RENDERER_DEBUG", "HOST_INSPECT"):
+                sock = ports.enter_context(socket.socket())
+                sock.bind(("127.0.0.1", 0))
+                env[f"DSH_DESKTOP_{name}_PORT"] = str(sock.getsockname()[1])
+        inspector = "http://127.0.0.1:" + env["DSH_DESKTOP_RENDERER_DEBUG_PORT"]
         with log.open("wb") as output:
-            process = subprocess.Popen([npm, "run", "dev", "--", "--no-open"], cwd=source,
+            process = subprocess.Popen([npm, "run", "dev"], cwd=source, env=env,
                                        stdout=output, stderr=subprocess.STDOUT, **options)
         try:
-            exercise(process, source, log)
+            exercise(process, source, inspector)
         except (Exception, KeyboardInterrupt):
-            tail = "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-55:])
+            tail = "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-100:])
             tail = re.sub(r"(\?token=|Local review token \(this run\): )\S+", r"\1[redacted]", tail)
             print(tail, flush=True)
             raise

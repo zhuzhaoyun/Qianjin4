@@ -6,11 +6,7 @@ The **Plugins → Enterprise market** tab in Qianjin4 provides private capabilit
 
 ## Installation
 
-```powershell
-pnpm dsh plugin --profile web add ./corp-packages/market-client
-```
-
-You can also install it from **Discover → Qianjin4 Capability Market**. The Host uses `QIANJIN4_CONTROL_PLANE_URL` to connect to the control plane, defaulting to `http://127.0.0.1:4310`.
+Run `npm run dev` from the repository root to link the plugin into the employee desktop. A desktop connected to the enterprise index can also install it from **Discover → Qianjin4 Capability Market**. The Host connects to the enterprise server through `QIANJIN4_CONTROL_PLANE_URL`.
 
 ## Employee Submissions
 
@@ -22,7 +18,7 @@ Dependencies declared by an assistant can be looked up by package name. After in
 
 ## Reviewer Configuration
 
-Reviewers use a dedicated Host profile. Add the override below to that profile's `cordis.patch.yml` and supply the reviewer token matching the control plane to its Host process. Review privileges apply to every user with access to that Host.
+Administrators review submissions in the enterprise server's management console. The employee desktop receives employee permissions. For a dedicated reviewer Host, add the override below to that profile's `cordis.patch.yml` and supply the reviewer token matching the control plane to its Host process. Review privileges apply to every user with access to that Host.
 
 ```yaml
 - id: qianjin4-market-client

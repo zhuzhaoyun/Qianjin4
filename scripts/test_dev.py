@@ -31,36 +31,42 @@ class DeveloperStartupTests(unittest.TestCase):
         self.assertIn("scripts/dev.py", command)
         desktop = json.loads((ROOT / "Qianjin4-desktop/package.json").read_text(encoding="utf-8"))
         self.assertIn(desktop["packageManager"], command)
+        employee_command = manifest["scripts"]["dev:desktop"]
+        self.assertIn(desktop["packageManager"], employee_command)
+        self.assertIn("--no-project", employee_command)
+        self.assertNotIn("Qianjin4-control-plane", employee_command)
+        self.assertIn("--only desktop", employee_command)
+        self.assertIn("--only server", manifest["scripts"]["dev:server"])
 
-    def test_development_commands_watch_both_apps_and_the_linked_market_plugin(self):
-        control, market, web = self.dev.development_commands("node", no_open=False)
+    def test_desktop_launches_electron_and_only_builds_renderer_assets(self):
+        control = self.dev.control_command()
+        market, renderer, desktop = self.dev.desktop_commands("node")
         self.assertIn("watchfiles", control)
         self.assertIn("server.serve", control)
-        self.assertEqual(control[control.index("--filter") + 1], "python")
         self.assertIn("--watch", market)
-        self.assertIn("scripts/dev-web.ts", web)
-        self.assertIn("--skip-build", web)
-        self.assertIn("./bundles/corp-app/cordis.patch.yml", web)
-        self.assertNotIn("--no-open", web)
-        self.assertIn("--no-open", self.dev.development_commands("node", no_open=True)[2])
+        self.assertIn("--no-serve", renderer)
+        self.assertIn("apps/desktop/scripts/dev.ts", desktop)
+        self.assertIn("--skip-build", desktop)
 
     def test_default_run_needs_no_preexisting_configuration_or_token_file(self):
         with patch.dict(os.environ, {}, clear=True):
-            control, web, token = self.dev.environments()
+            control, desktop, token = self.dev.environments()
             _, _, next_token = self.dev.environments()
         self.assertTrue(token)
         self.assertNotEqual(token, next_token)
         self.assertEqual(control["QIANJIN4_MARKET_ADMIN_TOKEN"], token)
-        self.assertNotIn("QIANJIN4_MARKET_ADMIN_TOKEN", web)
+        self.assertNotIn("QIANJIN4_MARKET_ADMIN_TOKEN", desktop)
         self.assertNotIn("QIANJIN4_MARKET_DATA_DIR", control)
-        self.assertTrue(Path(web["DSH_HOME"]).is_relative_to(ROOT))
+        self.assertTrue(Path(desktop["DSH_HOME"]).is_relative_to(ROOT))
+        self.assertTrue(Path(desktop["DSH_DESKTOP_USER_DATA_DIR"]).is_relative_to(ROOT))
+        self.assertEqual(desktop["QIANJIN4_CONTROL_PLANE_URL"], self.dev.CONTROL_URL)
 
-    def test_configured_server_credential_is_neither_printed_nor_given_to_web(self):
+    def test_configured_server_credential_is_neither_printed_nor_given_to_employees(self):
         with patch.dict(os.environ, {"QIANJIN4_MARKET_ADMIN_TOKEN": "custom-review"}, clear=True):
-            control, web, generated = self.dev.environments()
+            control, desktop, generated = self.dev.environments()
         self.assertIsNone(generated)
         self.assertEqual(control["QIANJIN4_MARKET_ADMIN_TOKEN"], "custom-review")
-        self.assertNotIn("QIANJIN4_MARKET_ADMIN_TOKEN", web)
+        self.assertNotIn("QIANJIN4_MARKET_ADMIN_TOKEN", desktop)
 
     def test_git_archive_supplies_the_real_commit_for_a_build_without_dot_git(self):
         with tempfile.TemporaryDirectory(prefix="q4 source ") as folder:
@@ -80,8 +86,29 @@ class DeveloperStartupTests(unittest.TestCase):
             module = {"__file__": str(source / "export/scripts/dev.py"), "__name__": "fixture"}
             with patch.dict(os.environ, {}, clear=True):
                 exec(compile(exported, "dev.py", "exec"), module)
-                _, web, _ = module["environments"]()
-            self.assertEqual(web["DSH_CLIENT_COMMIT_HASH"], revision)
+                _, desktop, _ = module["environments"]()
+            self.assertEqual(desktop["DSH_CLIENT_COMMIT_HASH"], revision)
+
+    def test_desktop_only_uses_the_enterprise_service_without_starting_a_local_one(self):
+        remote = "https://enterprise.example.test"
+        with patch.dict(os.environ, {"QIANJIN4_CONTROL_PLANE_URL": remote}), \
+             patch.object(sys, "argv", ["dev.py", "--only", "desktop"]), \
+             patch.object(sys, "platform", "win32"), \
+             patch.object(self.dev, "prepare", return_value="node"), \
+             patch.object(self.dev, "run_desktop", return_value=0) as desktop, \
+             patch.object(self.dev, "check_port") as check:
+            self.assertEqual(self.dev.main(), 0)
+        check.assert_not_called()
+        self.assertEqual(desktop.call_args.args[1]["QIANJIN4_CONTROL_PLANE_URL"], remote)
+        self.assertIsNone(desktop.call_args.args[2])
+
+    def test_server_only_does_not_prepare_or_launch_a_desktop(self):
+        with patch.object(sys, "argv", ["dev.py", "--only", "server"]), \
+             patch.object(self.dev, "prepare") as prepare, patch.object(self.dev, "check_port"), \
+             patch.object(self.dev, "wait_for_control"), patch("builtins.print"), patch.object(self.dev, "child") as child:
+            child.return_value.__enter__.return_value.wait.return_value = 0
+            self.assertEqual(self.dev.main(), 0)
+        prepare.assert_not_called()
 
     def test_busy_port_is_reported_without_taking_over_the_listener(self):
         with socket.socket() as occupied:

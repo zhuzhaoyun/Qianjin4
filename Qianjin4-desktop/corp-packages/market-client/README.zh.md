@@ -6,11 +6,7 @@ Qianjin4 的 **插件 → 企业能力市场** 提供私有能力包管理与公
 
 ## 安装方式
 
-```powershell
-pnpm dsh plugin --profile web add ./corp-packages/market-client
-```
-
-也可从 **发现 → Qianjin4 企业能力市场** 安装。Host 使用 `QIANJIN4_CONTROL_PLANE_URL` 连接控制平面，默认地址为 `http://127.0.0.1:4310`。
+在仓库根目录执行 `npm run dev`，启动器会将此插件链接到员工桌面。员工也可在已接入企业索引的桌面上进入 **发现 → Qianjin4 企业能力市场** 安装。Host 使用 `QIANJIN4_CONTROL_PLANE_URL` 连接企业服务端。
 
 ## 员工投稿
 
@@ -22,7 +18,7 @@ pnpm dsh plugin --profile web add ./corp-packages/market-client
 
 ## 审核者配置
 
-审核者使用专用 Host profile。在该 profile 的 `cordis.patch.yml` 中添加以下覆盖，并向其进程提供与控制平面一致的审核令牌。审核权限适用于所有能访问该 Host 的用户。
+管理员通常在企业服务端的管理控制台审核投稿。员工桌面只获得员工权限。若部署了专用审核 Host，可在该 Host 的 `cordis.patch.yml` 中添加以下覆盖，并向其进程提供与服务端一致的审核令牌。审核权限适用于所有能访问该 Host 的用户。
 
 ```yaml
 - id: qianjin4-market-client

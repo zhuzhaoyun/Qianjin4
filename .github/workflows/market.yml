@@ -36,7 +36,7 @@ jobs:
 
   developer-start:
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - run: git config --global core.longpaths true
       - uses: actions/checkout@v7.0.1

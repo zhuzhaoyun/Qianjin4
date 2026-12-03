@@ -2,18 +2,17 @@
 
 桌面客户端从 DeepSeek Harness 发布标签 `dsh-v0.2.3-alpha.2` 起步。上游来源为 Git 远端 `upstream`。企业新增代码采用 LICENSE-Qianjin4，继承代码保留原许可证。
 
-使用 Node 24.22.3 和 pnpm 11.28.5。在 `Qianjin4-desktop/` 目录安装依赖并启动企业 Web 开发环境。
+在 Qianjin4 仓库根目录运行以下命令，可同时启动企业服务端和员工 Electron 桌面应用。
 
 ```powershell
-pnpm install --frozen-lockfile
-pnpm run dev:web -- --patch ./bundles/corp-app/cordis.patch.yml
+npm run dev
 ```
 
-打开仓库根目录可同时编辑客户端与服务端。首次构建、启动市场及端到端验证的步骤见[项目首页](../README.md)。
+单独调试员工客户端时，在同一目录执行 `npm run dev:desktop`。客户端在桌面窗口提供 Agent 工作台和插件安装入口，管理员使用企业服务端的控制台。首次构建和验收步骤见[项目首页](../README.md#从源码运行)。
 
 ## 技术栈
 
-桌面端沿用 DSH 的 TypeScript 和 Node.js。企业服务端独立使用 Python 和 FastAPI，通过 HTTP 提供模型网关、能力市场和版本递送接口。
+桌面端使用 Electron、TypeScript 和 Node.js。企业服务端独立使用 Python 和 FastAPI，当前通过 HTTP 提供能力投稿、版本审核、市场索引和包下载。
 
 ## 首个开发里程碑
 

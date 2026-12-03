@@ -6,14 +6,10 @@ This directory holds the enterprise Cordis patch layered over `dsh-base` and `ds
 
 ## Usage
 
-Start the adjacent `Qianjin4-control-plane` service (default `http://127.0.0.1:4310`), then run one of the following commands from the `Qianjin4-desktop` root:
+Start the enterprise server and employee desktop from the Qianjin4 repository root.
 
 ```powershell
-# Development mode with hot reload
-pnpm run dev:web -- --patch ./bundles/corp-app/cordis.patch.yml
-
-# Or launch directly from built artifacts
-pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
+npm run dev
 ```
 
-Set `QIANJIN4_CONTROL_PLANE_URL` to point to a custom enterprise control-plane URL.
+The launcher links this bundle and the market plugin into the employee desktop profile. When running `npm run dev:desktop` separately, set `QIANJIN4_CONTROL_PLANE_URL` to use an existing enterprise server.

@@ -4,18 +4,15 @@
 
 ## 本地运行
 
-使用 Python 3.12+ 和 uv，在本目录执行。若要在本机体验审核，先在**服务端进程**的环境中配置 `QIANJIN4_MARKET_ADMIN_TOKEN`。
+在仓库根目录执行 `npm run dev` 可同时启动服务端和员工桌面端。仅调试服务端时，在仓库根目录执行以下命令。
 
 ```sh
-uv sync --locked
-uv run --locked python server.py
+npm run dev:server
 ```
 
-服务默认监听 `127.0.0.1:4310`。`PORT` 可覆盖端口，`GET /healthz` 可检查服务是否就绪。打开 [本地市场控制台](http://127.0.0.1:4310/market/console) 提交或审核。员工端在相邻的 `Qianjin4-desktop` 目录执行以下命令。
+服务默认监听 `127.0.0.1:4310`，`GET /healthz` 可检查服务是否就绪。管理员使用启动终端显示的审核令牌进入[本地管理控制台](http://127.0.0.1:4310/market/console)。员工使用桌面客户端，在仓库根目录可用 `npm run dev:desktop` 单独启动。
 
-```sh
-pnpm dsh web --patch ./bundles/corp-app/cordis.patch.yml
-```
+独立部署时，在本服务目录执行 `uv run --locked python server.py`。服务端读取 `PORT` 和部署环境提供的 `QIANJIN4_MARKET_ADMIN_TOKEN`。
 
 跨机器使用时，让员工端的 `QIANJIN4_CONTROL_PLANE_URL` 指向可访问的企业服务地址。在反向代理后部署可用 `QIANJIN4_PUBLIC_BASE_URL` 指定索引及下载链接对外使用的地址。
 

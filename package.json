@@ -2,6 +2,8 @@
   "name": "qianjin4",
   "private": true,
   "scripts": {
-    "dev": "npm exec --yes --package=node@24.22.3 --package=pnpm@11.28.5 -- uv run --project Qianjin4-control-plane --locked python scripts/dev.py"
+    "dev": "npm exec --yes --package=node@24.22.3 --package=pnpm@11.28.5 -- uv run --project Qianjin4-control-plane --locked python scripts/dev.py",
+    "dev:server": "uv run --project Qianjin4-control-plane --locked python scripts/dev.py --only server",
+    "dev:desktop": "npm exec --yes --package=node@24.22.3 --package=pnpm@11.28.5 -- uv run --no-project --python \">=3.12\" python scripts/dev.py --only desktop"
   }
 }

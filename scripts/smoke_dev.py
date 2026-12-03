@@ -45,6 +45,7 @@ def exercise(process, source, log):
             return response.status == 200 and b"<html" in response.read().lower()
 
     wait_for(process, workbench_ready, "the authenticated workbench", 1200)
+    print("Signed in to the workbench from the extracted source ZIP.", flush=True)
 
     plugin = source / "Qianjin4-desktop/corp-packages/market-client"
     client = plugin / "src/client/index.tsx"
@@ -53,6 +54,7 @@ def exercise(process, source, log):
                       encoding="utf-8")
     wait_for(process, lambda: marker in (plugin / "client/client.js").read_text(encoding="utf-8"),
              "a rebuilt enterprise plugin", 90)
+    print("The enterprise plugin rebuilt after editing its source.", flush=True)
 
     def health():
         with HTTP.open("http://127.0.0.1:4310/healthz", timeout=3) as response:
@@ -62,6 +64,7 @@ def exercise(process, source, log):
     api.write_text(api.read_text(encoding="utf-8").replace('{"status": "ok"}', '{"status": "reloaded"}', 1),
                    encoding="utf-8")
     wait_for(process, lambda: health().get("status") == "reloaded", "the reloaded control plane", 90)
+    wait_for(process, workbench_ready, "the workbench after a backend reload", 30)
     print("Source ZIP, authenticated workbench, plugin rebuild and FastAPI reload passed.", flush=True)
 
 
@@ -84,7 +87,7 @@ def main():
                                        stdout=output, stderr=subprocess.STDOUT, **options)
         try:
             exercise(process, source, log)
-        except Exception:
+        except (Exception, KeyboardInterrupt):
             tail = "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-55:])
             tail = re.sub(r"(\?token=|Local review token \(this run\): )\S+", r"\1[redacted]", tail)
             print(tail, flush=True)

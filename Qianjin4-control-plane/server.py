@@ -57,8 +57,12 @@ def create_app(
 app = create_app()
 
 
-if __name__ == "__main__":
+def serve() -> None:
     port = int(os.getenv("PORT", "4310"))
     if not 0 <= port <= 65535:
         raise ValueError("PORT must be between 0 and 65535")
     uvicorn.run(app, host="127.0.0.1", port=port)
+
+
+if __name__ == "__main__":
+    serve()

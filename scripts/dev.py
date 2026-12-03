@@ -117,8 +117,8 @@ def wait_for_control(process: subprocess.Popen) -> None:
 
 
 def development_commands(node: str, *, no_open: bool) -> tuple[list[str], list[str], list[str]]:
-    control = [sys.executable, "-m", "uvicorn", "server:app", "--reload",
-               "--host", HOST, "--port", str(CONTROL_PORT)]
+    # Restart only the API worker. Uvicorn's native Windows reloader signals its console.
+    control = [sys.executable, "-m", "watchfiles", "--filter", "python", "--ignore-paths", "data", "server.serve"]
     market = [node, "corp-packages/market-client/build.mjs", "--watch"]
     web = [node, "--import", "tsx/esm", "scripts/dev-web.ts", "--skip-build",
            "--patch", "./bundles/corp-app/cordis.patch.yml", "--host", HOST, "--port", str(WEB_PORT)]

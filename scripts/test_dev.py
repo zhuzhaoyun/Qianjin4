@@ -34,9 +34,9 @@ class DeveloperStartupTests(unittest.TestCase):
 
     def test_development_commands_watch_both_apps_and_the_linked_market_plugin(self):
         control, market, web = self.dev.development_commands("node", no_open=False)
-        self.assertIn("uvicorn", control)
-        self.assertIn("server:app", control)
-        self.assertIn("--reload", control)
+        self.assertIn("watchfiles", control)
+        self.assertIn("server.serve", control)
+        self.assertEqual(control[control.index("--filter") + 1], "python")
         self.assertIn("--watch", market)
         self.assertIn("scripts/dev-web.ts", web)
         self.assertIn("--skip-build", web)

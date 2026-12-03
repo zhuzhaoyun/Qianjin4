@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """CI smoke test of the documented developer command in an extracted source ZIP."""
 
-from contextlib import ExitStack
+from contextlib import contextmanager, ExitStack
 import json
 import os
 from pathlib import Path
@@ -19,6 +19,57 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 HTTP = build_opener(ProxyHandler({}))
+
+
+@contextmanager
+def temporary_source():
+    directory = tempfile.TemporaryDirectory(prefix="q4-dev-")
+    try:
+        yield Path(directory.name)
+    finally:
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except PermissionError as error:
+                # Windows may still be releasing Chromium cache files during shutdown.
+                if getattr(error, "winerror", None) not in (5, 32, 33) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.25)
+
+
+def stop_development(process):
+    if process.poll() is not None:
+        return
+    if os.name != "nt":
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait(timeout=30)
+        return
+
+    import psutil  # CI-only dependency for tracking native Windows process handles.
+
+    # Remember the workers before npm exits and Windows loses the parent-child links.
+    try:
+        workers = psutil.Process(process.pid).children(recursive=True)
+    except psutil.NoSuchProcess:
+        return
+    try:
+        process.send_signal(signal.CTRL_BREAK_EVENT)
+    except OSError:
+        pass  # A headless runner may have no console to signal.
+    _, alive = psutil.wait_procs(workers, timeout=15)
+    for worker in alive:
+        try:
+            worker.kill()
+        except psutil.NoSuchProcess:
+            pass
+    if process.poll() is None:
+        process.kill()
+    process.wait(timeout=10)
+    _, alive = psutil.wait_procs(alive, timeout=10)
+    if alive:
+        raise RuntimeError(f"Development processes still running: {[worker.pid for worker in alive]}")
 
 
 def wait_for(process, probe, label, timeout):
@@ -66,12 +117,10 @@ def exercise(process, source, inspector):
                    encoding="utf-8")
     wait_for(process, lambda: health().get("status") == "reloaded", "the reloaded control plane", 90)
     subprocess.run(["node", "scripts/smoke-desktop.mjs", inspector], cwd=source, check=True, timeout=180)
-    print("Source ZIP, native desktop, employee permissions, plugin rebuild and FastAPI reload passed.", flush=True)
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="q4-dev-") as temp:
-        folder = Path(temp)
+    with temporary_source() as folder:
         archive = folder / "download.zip"
         subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), "HEAD"], cwd=ROOT, check=True)
         source = folder / "source checkout"
@@ -102,13 +151,12 @@ def main():
             print(tail, flush=True)
             raise
         finally:
-            if process.poll() is None:
-                if os.name == "nt":
-                    subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=False,
-                                   stdout=subprocess.DEVNULL)
-                else:
-                    os.killpg(process.pid, signal.SIGTERM)
-                process.wait(timeout=30)
+            stop_development(process)
+        for port in (4310, int(env["DSH_DESKTOP_RENDERER_DEBUG_PORT"])):
+            with socket.socket() as probe:
+                if probe.connect_ex(("127.0.0.1", port)) == 0:
+                    raise RuntimeError(f"Development port {port} is still open after shutdown")
+    print("Source ZIP, native desktop, employee permissions, plugin rebuild, FastAPI reload and shutdown passed.", flush=True)
 
 
 if __name__ == "__main__":

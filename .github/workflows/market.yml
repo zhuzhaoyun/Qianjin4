@@ -48,6 +48,6 @@ jobs:
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
-      - run: python -m pip install uv==0.11.26
+      - run: python -m pip install uv==0.11.26 psutil==7.2.2
       - run: python -m unittest discover -s scripts -p test_dev.py
       - run: python scripts/smoke_dev.py

@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -125,6 +126,18 @@ class DeveloperStartupTests(unittest.TestCase):
                                 cwd=ROOT, env=os.environ.copy()) as process:
                 raise RuntimeError("startup failed")
         self.assertIsNotNone(process.poll())
+
+    @unittest.skipUnless(os.name == "nt", "Windows file sharing")
+    def test_source_zip_smoke_waits_for_desktop_cache_to_close(self):
+        from smoke_dev import temporary_source
+
+        with temporary_source() as source:
+            # Chromium can keep a cache journal open briefly after the launcher exits.
+            journal = (source / "journal.baj").open("wb")
+            release = threading.Timer(0.5, journal.close)
+            release.start()
+        release.join()
+        self.assertFalse(source.exists())
 
 
 if __name__ == "__main__":
